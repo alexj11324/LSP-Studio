@@ -12,7 +12,12 @@ The default build runs the [OpenFilm desktop entry point](https://github.com/ope
 
 Choose an agent you have configured in OpenFilm. For example, in a test project ask “Use the LSP night-mail template. Change its prompt to ‘Follow the paper crane’, preserve the camera path and save the validated inputs. Do not render.” Inspect the changed file in the conversation and use Undo to restore its previous contents.
 
-The [native plugin](plugins/lsp) exposes `openfilm lsp inspect` and `openfilm lsp apply` to the agent. It invokes the bundled, pinned SDK locally. Use `harbor` for selective scene changes, or `night-mail` and `harbor-camera` for a change in viewpoint. Paths on those two examples describe background motion relative to a protected subject. The commands edit `lsp-inputs.json` in the current project. They do not render footage or submit GPU jobs. OpenFilm agents have access to local tools and can use their configured model services.
+The [native plugin](plugins/lsp) exposes `openfilm lsp inspect` and `openfilm lsp apply` to the agent. It invokes the bundled, pinned SDK locally.
+
+- Use `harbor` for selective scene changes. Use `night-mail` and `harbor-camera` to move the background relative to a protected subject. These actions save `lsp-inputs.json`.
+- Use `move-object` to plan a subject's path within a fixed view. Give the agent a normalized first-frame box and either a path of absolute centers or a rebound with a start, a contact point and a contact frame. At 24 fps, frame 72 is three seconds from the start. Inspect the proposed path before saving it to `lsp-motion.json`. The camera draft stays intact.
+
+These actions validate and save plans. Run the SDK separately on the source video to render and check the resulting motion. OpenFilm agents have access to local tools and can use their configured model services.
 
 ### Build and verify
 

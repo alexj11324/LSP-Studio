@@ -1,0 +1,54 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "lsp",
+  "description": "Inspect and edit validated LSP SDK inputs in an OpenFilm project.",
+  "license": "GPL-3.0-only",
+  "extensions": {
+    "dev.openfilm": {
+      "title": { "en": "LSP SDK", "zh-CN": "LSP SDK" },
+      "summary": { "en": "Validate setting changes and camera paths locally.", "zh-CN": "在本机校验场景编辑参数和相机路径。" },
+      "on": true,
+      "actions": {
+        "inspect": {
+          "title": { "en": "Inspect LSP inputs", "zh-CN": "查看 LSP 参数" },
+          "description": "Validate the project's lsp-inputs.json or show the selected template if no draft exists. Choose harbor, night-mail or harbor-camera explicitly.",
+          "effects": "read",
+          "args": ["example"],
+          "input": {
+            "type": "object",
+            "properties": { "example": { "type": "string", "enum": ["harbor", "night-mail", "harbor-camera"] } },
+            "required": ["example"],
+            "additionalProperties": false
+          },
+          "run": "actions.mjs#inspect"
+        },
+        "apply": {
+          "title": { "en": "Save validated LSP inputs", "zh-CN": "校验并保存 LSP 参数" },
+          "description": "Save the chosen template or update the existing draft using a shallow patch. Replace changed arrays in full. Writes only lsp-inputs.json. No rendering.",
+          "effects": "write",
+          "args": ["example"],
+          "input": {
+            "type": "object",
+            "properties": {
+              "example": { "type": "string", "enum": ["harbor", "night-mail", "harbor-camera"] },
+              "patch": {
+                "type": "object",
+                "properties": {
+                  "prompt": { "type": "string" },
+                  "target_region": { "type": "array" },
+                  "protect": { "type": "array" },
+                  "regions": { "type": "array" },
+                  "path": { "type": "array" }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": ["example"],
+            "additionalProperties": false
+          },
+          "run": "actions.mjs#apply"
+        }
+      }
+    }
+  }
+}

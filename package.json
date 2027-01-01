@@ -1,25 +1,24 @@
 {
   "name": "lsp-studio",
-  "productName": "LSP Studio",
+  "productName": "LSP Desktop",
   "version": "0.1.0",
   "private": true,
   "license": "GPL-3.0-only",
   "type": "module",
-  "main": "apps/studio/desktop/main.mjs",
   "engines": {
     "node": ">=24"
   },
   "scripts": {
     "prepare:assets": "node scripts/prepare.mjs",
-    "build": "npm run prepare:assets && vite build apps/studio --base=./ --outDir ../../.build/ui --emptyOutDir",
-    "start": "npm run build && electron .",
-    "package": "npm run build && node scripts/package.mjs",
-    "typecheck": "tsc --noEmit",
+    "build": "node scripts/build-editor.mjs",
+    "package": "npm run prepare:assets && node scripts/build-editor.mjs --package",
+    "start": "open \"out/LSP Desktop.app\"",
+    "build:editor": "npm run build",
+    "package:editor": "npm run package",
+    "start:editor": "npm start",
+    "typecheck": "cd .build/openfilm/apps/desktop && npm run typecheck",
     "test": "node --test tests/*.test.mjs services/agent/*.test.mjs services/media/*.test.mjs",
-    "test:desktop": "node --test tests/desktop.e2e.mjs",
-    "build:editor": "npm run prepare:assets && node scripts/build-editor.mjs",
-    "start:editor": "npm run build:editor && electron apps/openfilm/main.mjs",
-    "package:editor": "npm run build:editor && node scripts/package.mjs --editor",
+    "test:desktop": "npm run test:editor",
     "test:editor": "node --test tests/editor.e2e.mjs"
   },
   "dependencies": {

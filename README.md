@@ -4,24 +4,29 @@ Agent-native platform for developing, validating and deploying reusable AI model
 
 > Build new AI capabilities without training new models.
 
-## LSP Studio Editor for macOS
+## LSP Desktop for macOS
 
-Open one of the three included comparisons and use the chat panel on the right. In 港口烟花, try `跳到第 62 帧`, then `把西侧天空的噪声强度改为 0.82`. Review the proposed change, apply it, and export the validated SDK inputs as JSON. You can undo a change from its message.
+The default build runs the [OpenFilm desktop entry point](https://github.com/openfilm/openfilm/blob/e5d80d05a806511596d98d7f727a4e4ce8b1c137/apps/desktop/shell/main.tsx). Its home page, mode switcher, timeline, agent picker, conversation history, file changes and undo come straight from that release. The build uses a separate application identity and project library. The earlier prototype windows are not launched or packaged.
 
-The desktop app uses [OpenFilm's editor, timeline and chat components](https://github.com/openfilm/openfilm/tree/e5d80d05a806511596d98d7f727a4e4ce8b1c137/apps/desktop). The default commands run locally. Codex and Claude Code are optional and use their respective installed, signed-in CLIs. Each example has its own draft. The preview shows previously rendered footage. Editing a draft does not run a GPU job.
+### Use the SDK in chat
 
-### Build and test
+Choose an agent you have configured in OpenFilm. For example, in a test project ask “Use the LSP night-mail template. Change its prompt to ‘Follow the paper crane’, preserve the camera path and save the validated inputs. Do not render.” Inspect the changed file in the conversation and use Undo to restore its previous contents.
 
-Use an Apple silicon Mac with Xcode, Node.js 24, GitHub CLI, uv, FFmpeg and ffprobe. Place [LSP-SDK](https://github.com/alexj11324/LSP-SDK) next to this repository or set `LSP_SDK` to its checkout. The build reads the commit in [services/sdk/revision](services/sdk/revision). The first build downloads and checks the pinned OpenFilm source archive.
+The [native plugin](plugins/lsp) exposes `openfilm lsp inspect` and `openfilm lsp apply` to the agent. It invokes the bundled, pinned SDK locally. Use `harbor` for selective scene changes, or `night-mail` and `harbor-camera` for a change in viewpoint. Paths on those two examples describe background motion relative to a protected subject. The commands edit `lsp-inputs.json` in the current project. They do not render footage or submit GPU jobs. OpenFilm agents have access to local tools and can use their configured model services.
+
+### Build and verify
+
+Use an Apple silicon Mac with Xcode, Node.js 24, npm, GitHub CLI, uv, FFmpeg and ffprobe. Place [LSP-SDK](https://github.com/alexj11324/LSP-SDK) next to this repository or set `LSP_SDK` to its path. The checkout must include [the pinned SDK commit](services/sdk/revision). The first build fetches the pinned OpenFilm archive and checks its SHA-256.
 
 ```sh
 npm ci
-npm run package:editor
+npm run package
 npm test
-STUDIO_PATH="$PWD/out/LSP Studio Editor-darwin-arm64/LSP Studio Editor.app/Contents/MacOS/LSP Studio Editor" npm run test:editor
+npm run typecheck
+npm run test:editor
 ```
 
-Open `out/LSP Studio Editor-darwin-arm64/LSP Studio Editor.app` for local use. The renderer in `.build/editor` runs inside the desktop host with its local editing service. The separate `npm run package` target builds the earlier review app.
+The local build produces `out/LSP Desktop.app` and `out/LSP-Desktop-arm64.zip`. Run `npm start` to open the app. For a renderer-only build, use `npm run build`. The renderer needs the native desktop host. The package test compares the shipped UI and native entry points against OpenFilm and calls the installed plugin with the bundled Node and SDK in an isolated project.
 
 ## Product roadmap
 

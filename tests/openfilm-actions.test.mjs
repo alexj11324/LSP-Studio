@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 
-const source = resolve(process.env.OPENFILM_SOURCE || '.build/of-source')
+const source = resolve(process.env.OPENFILM_SOURCE || '.build/openfilm')
 const validator = resolve(process.env.LSP_VALIDATOR || '.build/resources/sdk/lsp-validate')
 const kernel = join(source, 'packages/openfilm')
 const skip = (!process.env.OPENFILM_SOURCE && !existsSync(kernel)) || (!process.env.LSP_VALIDATOR && !existsSync(validator))

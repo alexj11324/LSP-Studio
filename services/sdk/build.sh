@@ -10,7 +10,7 @@ if [[ -n "$(ls -A "$out")" ]]; then
     exit 1
 fi
 here=$(cd "$(dirname "$0")" && pwd)
-revision=f399ecd153d369f448f9c80b045f1a5dfb7e5f19
+revision=$(cat "$here/revision")
 work=$(mktemp -d)
 trap 'find "$work" -depth -delete' EXIT
 cd "$work"

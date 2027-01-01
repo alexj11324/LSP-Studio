@@ -5,7 +5,8 @@ import { join, resolve } from 'node:path'
 
 if (process.platform !== 'darwin' || process.arch !== 'arm64')
   throw Error('Build the macOS app on Apple silicon.')
-const dir = resolve('.build/app'),
+const editor = process.argv.includes('--editor')
+const dir = resolve(editor ? '.build/editor-app' : '.build/app'),
   icon = resolve('.build/icon')
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
 for (const target of [dir, icon]) {
@@ -20,6 +21,12 @@ for (const file of [
   'LICENSE',
 ]) {
   cpSync(file, join(dir, file), { recursive: true })
+}
+if (editor) {
+  pkg.main = 'apps/openfilm/main.mjs'
+  pkg.productName = 'LSP Studio Editor'
+  pkg.name = 'lsp-studio-editor'
+  for (const file of ['apps/openfilm/main.mjs', 'apps/openfilm/films.mjs']) cpSync(file, join(dir, file))
 }
 const { name, main, version, productName, type, license } = pkg
 writeFileSync(join(dir, 'package.json'), JSON.stringify({ name, main, version, productName, type, license }))
@@ -36,7 +43,7 @@ const acknowledgments = resolve('.build/ThirdPartyNotices.txt')
 writeFileSync(acknowledgments, notices.join('\n\n'))
 const [output] = await packager({
   name: productName,
-  appBundleId: 'com.alexjiang.lsp-studio',
+  appBundleId: editor ? 'com.alexjiang.lsp-studio.editor' : 'com.alexjiang.lsp-studio',
   dir,
   out: resolve('out'),
   platform: 'darwin',
@@ -51,7 +58,7 @@ const [output] = await packager({
     LSApplicationCategoryType: 'public.app-category.video',
   },
   extraResource: [
-    resolve('.build/ui'),
+    editor ? resolve('apps/openfilm/server.mjs') : resolve('.build/ui'),
     resolve('.build/resources'),
     join(icon, 'Assets.car'),
     join(icon, 'AppIcon.icns'),
@@ -59,6 +66,11 @@ const [output] = await packager({
   ],
 })
 const bundle = join(output, productName + '.app')
+if (editor) {
+  const resources = join(bundle, 'Contents/Resources')
+  cpSync('.build/editor', join(resources, 'editor'), { recursive: true })
+  cpSync('.build/film-runtime', join(resources, 'film-runtime'), { recursive: true, verbatimSymlinks: true })
+}
 // Local development build. Distribution requires a Developer ID and notarization.
 execFileSync('codesign', ['--force', '--deep', '--sign', '-', bundle], { stdio: 'inherit' })
 execFileSync('codesign', ['--verify', '--strict', '--deep', bundle], { stdio: 'inherit' })

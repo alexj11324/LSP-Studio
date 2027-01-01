@@ -6,17 +6,41 @@
   "extensions": {
     "dev.openfilm": {
       "title": { "en": "LSP SDK", "zh-CN": "LSP SDK" },
-      "summary": { "en": "Validate setting changes and camera paths locally.", "zh-CN": "在本机校验场景编辑参数和相机路径。" },
+      "summary": { "en": "Validate setting changes, camera paths and object trajectories locally.", "zh-CN": "在本机校验场景编辑、运镜和物体轨迹。" },
       "on": true,
       "actions": {
         "inspect": {
           "title": { "en": "Inspect LSP inputs", "zh-CN": "查看 LSP 参数" },
-          "description": "Validate the project's lsp-inputs.json or show the selected template if no draft exists. Choose harbor, night-mail or harbor-camera explicitly.",
+          "description": "Inspect a project draft or the selected template without writing. Preview a 124-frame rebound using move-object only.",
           "effects": "read",
           "args": ["example"],
           "input": {
             "type": "object",
-            "properties": { "example": { "type": "string", "enum": ["harbor", "night-mail", "harbor-camera"] } },
+            "properties": {
+              "example": { "type": "string", "enum": ["harbor", "night-mail", "harbor-camera", "move-object"] },
+              "patch": {
+                "type": "object",
+                "properties": {
+                  "target_region": { "type": "array" },
+                  "path": { "type": "array" }
+                },
+                "additionalProperties": false
+              },
+              "rebound": {
+                "type": "object",
+                "properties": {
+                  "start": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+                  "contact": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+                  "contact_frame": { "type": "integer", "minimum": 1, "maximum": 122 },
+                  "gravity": { "type": "number", "minimum": 0 },
+                  "normal": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+                  "restitution": { "type": "number", "minimum": 0, "maximum": 1 },
+                  "ground_y": { "type": "number", "minimum": 0, "maximum": 1 }
+                },
+                "required": ["start", "contact", "contact_frame"],
+                "additionalProperties": false
+              }
+            },
             "required": ["example"],
             "additionalProperties": false
           },
@@ -24,13 +48,27 @@
         },
         "apply": {
           "title": { "en": "Save validated LSP inputs", "zh-CN": "校验并保存 LSP 参数" },
-          "description": "Save the chosen template or update the existing draft using a shallow patch. Replace changed arrays in full. Writes only lsp-inputs.json. No rendering.",
+          "description": "Save the chosen template or update the existing draft using a shallow patch. Replace changed arrays in full. Every move-object edit requires patch.target_region and either patch.path or a 124-frame rebound at 24 fps. No rendering.",
           "effects": "write",
           "args": ["example"],
           "input": {
             "type": "object",
             "properties": {
-              "example": { "type": "string", "enum": ["harbor", "night-mail", "harbor-camera"] },
+              "example": { "type": "string", "enum": ["harbor", "night-mail", "harbor-camera", "move-object"] },
+              "rebound": {
+                "type": "object",
+                "properties": {
+                  "start": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+                  "contact": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+                  "contact_frame": { "type": "integer", "minimum": 1, "maximum": 122 },
+                  "gravity": { "type": "number", "minimum": 0 },
+                  "normal": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+                  "restitution": { "type": "number", "minimum": 0, "maximum": 1 },
+                  "ground_y": { "type": "number", "minimum": 0, "maximum": 1 }
+                },
+                "required": ["start", "contact", "contact_frame"],
+                "additionalProperties": false
+              },
               "patch": {
                 "type": "object",
                 "properties": {

@@ -77,6 +77,52 @@ test('native OpenFilm commands validate, save and undo LSP project inputs', { sk
   assert.equal((await undoTurn(project, turn)).restored, 1)
   assert.deepEqual(JSON.parse(await readFile(file)), original.inputs)
   assert.equal(JSON.parse(apply({ prompt: '沿着街道跟拍' })).inputs.prompt, '沿着街道跟拍')
+  const cameraDraft = await readFile(file, 'utf8')
+  const motionFile = join(project, 'lsp-motion.json')
+  const motion = inspect('move-object')
+  assert.deepEqual(motion.motion_frames, [0, 124])
+  assert.equal(motion.capability, 'move-object')
+  const rebound = {
+    start: [0.82, 0.67], contact: [0.18, 0.2], contact_frame: 72,
+    normal: [1, 0], gravity: 0.12, restitution: 0.65,
+  }
+  const target_region = [0.76, 0.61, 0.88, 0.73]
+  const request = { example: 'move-object', rebound, patch: { target_region } }
+  const preview = JSON.parse(cli('lsp', 'inspect', '--json', JSON.stringify(request)))
+  assert.equal(preview.inputs.path.length, 124)
+  assert.deepEqual(preview.inputs.path[72].slice(1), rebound.contact)
+  assert.equal(existsSync(motionFile), false)
+  const jsonApply = value => JSON.parse(cli('lsp', 'apply', '--json', JSON.stringify(value)))
+  assert.throws(() => cli('lsp', 'apply', 'move-object'), { status: 2 })
+  assert.throws(() => jsonApply({ ...request, patch: {} }), { status: 2 })
+  assert.throws(() => jsonApply({ ...request, rebound: undefined }), { status: 2 })
+  assert.equal(existsSync(motionFile), false)
+  assert.equal(jsonApply(request).source, 'lsp-motion.json')
+  assert.deepEqual(preview.inputs.target_region, target_region)
+  assert.deepEqual(inspect('move-object').inputs, preview.inputs)
+  assert.deepEqual(JSON.parse(await readFile(motionFile)), preview.inputs)
+  assert.throws(() => jsonApply({ ...request, patch: { target_region, path: motion.inputs.path } }), { status: 2 })
+  assert.throws(() => jsonApply({ ...request, rebound: { ...rebound, normal: [0, 0] } }), { status: 1 })
+  assert.throws(() => jsonApply({ ...request, example: 'night-mail' }), { status: 2 })
+  assert.deepEqual(JSON.parse(await readFile(motionFile)), preview.inputs)
+  const path = [[0, 0.82, 0.67], [0.5, 0.4, 0.4], [1, 0.25, 0.5]]
+  const edit = { example: 'move-object', patch: { target_region, path } }
+  const motionTurn = 'local:move-object'
+  const motionHold = holdDir(project, motionTurn)
+  const prior = await snapshot(project, { hold: motionHold, kept: true })
+  const moved = await runAction(action, edit, { project })
+  assert.deepEqual(moved.written, [motionFile])
+  assert.deepEqual(inspect('move-object').inputs.path, path)
+  assert.throws(() => jsonApply({ ...edit, patch: { path } }), { status: 2 })
+  assert.throws(() => jsonApply({ ...edit, patch: { target_region, path: [] } }), { status: 1 })
+  assert.deepEqual(inspect('move-object').inputs.path, path)
+  const edits = await changes(project, prior)
+  assert.deepEqual(edits.files.map(f => f.path), ['lsp-motion.json'])
+  await keepTurn(project, motionTurn, { files: await turnBefore(prior, motionHold, edits.files) })
+  assert.equal((await undoTurn(project, motionTurn)).restored, 1)
+  assert.deepEqual(JSON.parse(await readFile(motionFile)), preview.inputs)
+  assert.equal(await readFile(file, 'utf8'), cameraDraft)
+
   await writeFile(file, 'broken draft')
   assert.throws(() => apply({ prompt: '不会写入' }), { status: 1 })
   assert.equal(await readFile(file, 'utf8'), 'broken draft')

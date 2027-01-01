@@ -15,10 +15,11 @@ work=$(mktemp -d)
 trap 'find "$work" -depth -delete' EXIT
 cd "$work"
 
-# Archive only committed SDK code, two examples and their notices.
+# Archive only committed SDK code, the bundled examples and their notices.
 mkdir sdk
 git -C "$sdk" archive "$revision" pyproject.toml src/lsp LICENSE NOTICE \
-    examples/change-setting examples/reframe | tar -x -C sdk
+    examples/change-setting examples/reframe \
+    examples/move-object/capability.json examples/move-object/inputs.json | tar -x -C sdk
 uv venv --managed-python --python 3.12 .venv
 uv pip install --python .venv/bin/python ./sdk pyinstaller==6.22.3 pydantic==2.14.4
 mkdir -p licenses/lsp

@@ -11,7 +11,7 @@ Work in the current OpenFilm project. Determine whether the person wants to move
 
 Use `openfilm lsp inspect move-object` to read the object draft. A result marked `template` is only a format reference. Never use the example coordinates as a selection or trajectory for another video.
 
-For each edit, identify the subject in the source and supply `patch.target_region` as its normalized initial box [left, top, right, bottom]. Coordinates start at the upper left, with y increasing downwards. Supply exactly one trajectory.
+For each edit, identify the subject in the source and supply `patch.target_region` as its normalized initial box [left, top, right, bottom]. Coordinates start at the upper left, with y increasing downwards. Set `patch.resolution` to match the source, either `384x256` or `1344x768`. Supply exactly one trajectory.
 
 - For a custom motion, program `patch.path` as [time, x, y] points with absolute normalized subject centers. Time starts at 0, increases strictly, and ends at 1.
 - For a collision, supply a top-level `rebound` instead of `patch.path`. Set `start` and `contact` to [x, y] centers and `contact_frame` to a zero-based frame from 1 to 122. The SDK computes 124 frames at 24 fps. Specify `gravity` in image heights per second squared, `normal` as the surface normal, and `restitution` as the fraction of normal speed retained. An optional `ground_y` limits the center's descent.

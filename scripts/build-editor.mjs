@@ -37,6 +37,38 @@ if (createHash('sha256').update(readFileSync(archive)).digest('hex') !== digest)
 run('tar', ['-xzf', archive, '--strip-components=1', '-C', root])
 run('npm', [...pnpm, 'install', '--frozen-lockfile', '--ignore-scripts'], root)
 
+// Extend Cut and Screening at their preview slots, leaving the project's export untouched.
+const components = join(root, 'plugins/cut/src/components')
+for (const file of ['MotionGuide.tsx', 'motion-path.ts'])
+  copyFileSync(join('apps/openfilm', file), join(components, file))
+const view = join(components, 'ProjectView.tsx')
+let project = readFileSync(view, 'utf8')
+for (const [anchor, addition] of [
+  ["import { SafeArea } from './SafeArea';", "import { MotionGuide, useMotionGuide } from './MotionGuide';"],
+  ['const waveEpoch = React.useRef(Date.now());', "  const lspMotion = useMotionGuide(folder, mtimeOf.get('lsp-motion.json'), mtimeOf.get('lsp-review.json'), durationBlocks, selectedClips);"],
+  ['{safeArea ? <SafeArea /> : null}', '                            {lspMotion.guide && !pickedMedia ? <MotionGuide key={lspMotion.guide.clip.clipId} guide={lspMotion.guide} preview={preview} clock={clock} stage={shownStage} timeMs={timeMs} /> : null}'],
+  ['<ViewerZoomButton store={viewerZoom} />', '                      {lspMotion.button}'],
+]) project = replaceOnce(project, anchor, anchor + '\n' + addition)
+writeFileSync(view, project)
+const screening = join(root, 'plugins/screening/src')
+const liveFilm = join(screening, 'use-live-film.ts')
+writeFileSync(liveFilm, replaceOnce(readFileSync(liveFilm, 'utf8'), 'folder: frame.folder, title: frame.title,',
+  "motionStamp: rawListing?.others?.find(f => f.path === 'lsp-motion.json')?.mtime, reviewStamp: rawListing?.others?.find(f => f.path === 'lsp-review.json')?.mtime, folder: frame.folder, title: frame.title,"))
+const chat = join(screening, 'index.tsx')
+let player = readFileSync(chat, 'utf8')
+player = replaceOnce(player, "import { VIEW_BAR_H } from './ViewBar';",
+  "import { VIEW_BAR_H } from './ViewBar';\nimport { MotionGuide, useScreeningGuide } from '../../cut/src/components/MotionGuide';")
+player = replaceOnce(player, 'const blocksRef = React.useRef(blocks);',
+  'const blocksRef = React.useRef(blocks);\n  const motion = useScreeningGuide(folder, live.motionStamp, live.reviewStamp, blocks.picture, time);')
+player = replaceOnce(player, 'picture={{ ...live.picture, alsoAt: cover.serve }}',
+  'picture={{ ...live.picture, alsoAt: cover.serve, children: motion.guide && !cover.live ? <MotionGuide key={motion.guide.clip.clipId} guide={motion.guide} preview={preview} clock={motion.clock} stage={stage} timeMs={time.get()*1000} /> : null }}')
+player = replaceOnce(player, '<SpeedMenu rate={speed}', '{motion.button}\n              <SpeedMenu rate={speed}')
+writeFileSync(chat, player)
+// OpenFilm already computes object-fit and the clip transform in its isolated stage.
+const stage = join(root, 'plugins/film/server/stage.js')
+writeFileSync(stage, replaceOnce(readFileSync(stage, 'utf8'), 'across: [M.a, M.b], down: [M.c, M.d]',
+  'across: [M.a, M.b], down: [M.c, M.d], lspFrame: [M.a*c.w, M.b*c.w, M.c*c.h, M.d*c.h, M.e, M.f]'))
+
 const env = { ...process.env, NODE_OPTIONS: '--max-old-space-size=3456',
   RAYON_NUM_THREADS: '2', UV_THREADPOOL_SIZE: '3', GOMAXPROCS: '2' }
 if (!process.argv.includes('--package')) {
@@ -50,7 +82,6 @@ const bundle = 'com.alexjiang.lsp-studio.desktop'
 const icon = resolve('.build/icon')
 run('bash', ['scripts/icon.sh', icon])
 
-// These integration points are deliberately limited to packaging and the app's own identity.
 function replaceOnce(source, before, after) {
   if (source.split(before).length !== 2) throw Error('Review upstream packaging change at ' + before)
   return source.replace(before, () => after)

@@ -21,6 +21,7 @@
               "patch": {
                 "type": "object",
                 "properties": {
+                  "resolution": { "type": "string", "enum": ["384x256", "1344x768"] },
                   "target_region": { "type": "array" },
                   "path": { "type": "array" }
                 },
@@ -73,6 +74,7 @@
                 "type": "object",
                 "properties": {
                   "prompt": { "type": "string" },
+                  "resolution": { "type": "string", "enum": ["384x256", "1344x768"] },
                   "target_region": { "type": "array" },
                   "protect": { "type": "array" },
                   "regions": { "type": "array" },

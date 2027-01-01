@@ -19,6 +19,20 @@ The [native plugin](plugins/lsp) exposes `openfilm lsp inspect` and `openfilm ls
 
 These actions validate and save plans. Run the SDK separately on the source video to render and check the resulting motion. OpenFilm agents have access to local tools and can use their configured model services.
 
+### See the path in Chat or Studio
+
+Save a validated `lsp-motion.json` next to `film.html`. With one video in the timeline, the player shows the planned route in cyan. For a multi-clip timeline, select one video in Studio. Press the route button next to the playback controls to hide or show the guide. The marker follows the source frame when you play, scrub, trim or reverse a clip. The guide stays out of the exported video.
+
+To compare a render with the original in a new OpenFilm project, run the following command with Node 24, FFmpeg and ffprobe.
+
+```sh
+node scripts/motion-review.mjs source.mp4 runs/edited review-project
+```
+
+The run folder must contain the SDK's `video.mp4` and `run.json`, plus a separate `measurements.json` from tracking the decoded result. Supply `fps` (24), `frames` (124) and `observed` (one normalized `[x, y]` center per frame in the motion window). Keep any available source and output checksums in the measurements. Independently inspect tracking quality before using the comparison.
+
+Open `review-project` in the desktop app. The left panel shows the original track in amber. The right panel shows the requested path in cyan. White rings mark the tracked positions in each video, so a miss remains visible. The two pictures share one playback clock. The project stores the paths in `lsp-review.json`, separately from the unmarked `pair.mp4`.
+
 ### Build and verify
 
 Use an Apple silicon Mac with Xcode, Node.js 24, npm, GitHub CLI, uv, FFmpeg and ffprobe. Place [LSP-SDK](https://github.com/alexj11324/LSP-SDK) next to this repository or set `LSP_SDK` to its path. The checkout must include [the pinned SDK commit](services/sdk/revision). The first build fetches the pinned OpenFilm archive and checks its SHA-256.

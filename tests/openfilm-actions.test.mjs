@@ -87,8 +87,9 @@ test('native OpenFilm commands validate, save and undo LSP project inputs', { sk
     normal: [1, 0], gravity: 0.12, restitution: 0.65,
   }
   const target_region = [0.76, 0.61, 0.88, 0.73]
-  const request = { example: 'move-object', rebound, patch: { target_region } }
+  const request = { example: 'move-object', rebound, patch: { target_region, resolution: '384x256' } }
   const preview = JSON.parse(cli('lsp', 'inspect', '--json', JSON.stringify(request)))
+  assert.equal(preview.inputs.resolution, '384x256')
   assert.equal(preview.inputs.path.length, 124)
   assert.deepEqual(preview.inputs.path[72].slice(1), rebound.contact)
   assert.equal(existsSync(motionFile), false)

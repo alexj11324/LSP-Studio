@@ -16,7 +16,7 @@
     "build:editor": "npm run build",
     "package:editor": "npm run package",
     "start:editor": "npm start",
-    "typecheck": "cd .build/openfilm/apps/desktop && npm run typecheck",
+    "typecheck": "cd .build/openfilm/apps/desktop && npm run typecheck && node node_modules/typescript/bin/tsc -p ../../plugins",
     "test": "node --test tests/*.test.mjs services/agent/*.test.mjs services/media/*.test.mjs",
     "test:desktop": "npm run test:editor",
     "test:editor": "node --test tests/editor.e2e.mjs"

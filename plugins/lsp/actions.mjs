@@ -45,6 +45,8 @@ async function readDraft(file) {
 
 async function run({ example, patch, rebound }, { project, signal }, save) {
   if (!project) return { ok: false, usage: true, lines: ['Run this in an OpenFilm project.'] }
+  if (patch?.resolution !== undefined && example !== 'move-object')
+    return { ok: false, usage: true, lines: ['Only move-object supports changing the draft resolution.'] }
   if (rebound && (example !== 'move-object' || patch?.path !== undefined))
     return { ok: false, usage: true, lines: ['Rebound requires move-object without a path patch.'] }
   if (save && example === 'move-object' && (!patch?.target_region || !(patch.path || rebound)))

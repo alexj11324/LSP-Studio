@@ -1,3 +1,7 @@
+merge_protections_settings:
+  auto_merge_conditions:
+    - label = ready-to-merge
+
 merge_protections:
   - name: Require CI checks on code changes
     description: OpenFilm unit, syntax, and ffmpeg media checks must pass before merging into main
@@ -25,18 +29,3 @@ queue_rules:
       - base = main
       - -draft
       - -conflict
-
-pull_request_rules:
-  - name: Queue PR into Mergify Merge Queue when labeled ready-to-merge
-    conditions:
-      - base = main
-      - label = ready-to-merge
-    actions:
-      queue:
-        name: default
-
-  - name: Delete head branch after merge
-    conditions:
-      - merged
-    actions:
-      delete_head_branch: {}

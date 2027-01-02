@@ -7,7 +7,7 @@ merge_protections:
     description: OpenFilm unit, syntax, and ffmpeg media checks must pass before merging into main
     if:
       - base = main
-      - files ~= ^(apps|scripts|services|tests|plugins|package\.json|package-lock\.json|\.github/workflows)/
+      - files ~= ^((apps|scripts|services|tests|plugins|\.github/workflows)/|(package|package-lock|tsconfig)\.json$)
     success_conditions:
       - check-success = OpenFilm Unit & Media Tests
 

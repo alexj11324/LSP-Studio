@@ -25,8 +25,24 @@ test('motion review keeps synchronized video and measured centers separate from 
     source: [[0, 0.4, 0.2], [0.5, 0.5, 0.3], [1, 0.6, 0.4]],
     target: [[0, 0.3, 0.2], [0.5, 0.2, 0.4], [1, 0.1, 0.5]],
   }
-  const run = { motion, media: 'video.mp4', fps: 24, source_sha256: hash(source), sha256: hash(result) }
-  const measured = { frames: 124, fps: 24, observed: [[0.31, 0.21], [0.22, 0.42], [0.13, 0.54]] }
+  const sourceSha = hash(source)
+  const resultSha = hash(result)
+  const run = {
+    motion,
+    media: 'video.mp4',
+    fps: 24,
+    source_sha256: sourceSha,
+    sha256: resultSha,
+    request: { capability: { model: { frames: 124 }, program: { motion_frames: [61, 64] } } },
+  }
+  const measured = {
+    frames: 124,
+    fps: 24,
+    sha256: resultSha,
+    source_sha256: sourceSha,
+    motion_frames: [61, 64],
+    observed: [[0.31, 0.21], [0.22, 0.42], [0.13, 0.54]],
+  }
   function exportTo(dest, report = run, measurements = measured, input = source, env = process.env) {
     writeFileSync(join(root, 'run.json'), JSON.stringify(report))
     writeFileSync(join(root, 'measurements.json'), JSON.stringify(measurements))
@@ -44,7 +60,11 @@ test('motion review keeps synchronized video and measured centers separate from 
   assert.deepEqual(silentProbe.streams, [{ codec_type: 'video', nb_frames: '124' }])
   assert.equal(read(join(project, '.openfilm/settings.json')).fps, 24)
   assert.deepEqual(read(join(project, 'lsp-review.json')), {
-    media: 'pair.mp4', ...motion, observed: [[0, 0.31, 0.21], [0.5, 0.22, 0.42], [1, 0.13, 0.54]],
+    media: 'pair.mp4',
+    fps: 24,
+    frameCount: 124,
+    ...motion,
+    observed: [[0, 0.31, 0.21], [0.5, 0.22, 0.42], [1, 0.13, 0.54]],
   })
   const pixels = execFileSync('ffmpeg', ['-v', 'error', '-i', pair, '-vf', "select='between(n,61,62)'",
     '-fps_mode', 'passthrough', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'])
@@ -69,15 +89,39 @@ test('motion review keeps synchronized video and measured centers separate from 
   assert.throws(() => exportTo(next, { ...run, media: '../source.mp4' }), /media path/)
   assert.throws(() => exportTo(next, { ...run, sha256: run.source_sha256 }), /SHA-256/)
   assert.throws(() => exportTo(next, { ...run, source_sha256: run.sha256 }), /SHA-256/)
-  assert.throws(() => exportTo(next, { ...run, motion: { ...motion, frames: [122, 125] } }), /window/)
+  assert.throws(() => exportTo(next, { ...run, request: { capability: { model: { frames: 192 } } } }), /frame count mismatch/)
+  assert.throws(() => exportTo(next, { ...run, request: { capability: { model: { frames: 124 }, program: { motion_frames: [60, 64] } } } }), /capability motion_frames/)
+  assert.throws(() => exportTo(next, { ...run, request: { capability: { model: { frames: 124 }, program: { motion_frames: [122, 125] } } }, motion: { ...motion, frames: [122, 125] } }, { ...measured, motion_frames: [122, 125] }), /window/)
   assert.throws(() => exportTo(next, { ...run, motion: { ...motion, target: motion.target.toReversed() } }), /path/)
-  for (const invalid of [{ sha256: run.source_sha256 }, { fps: 30 }, { frames: 123 }, { observed: [] },
-    { observed: [[0.2, 0.3], [0.1, 2], [0.1, 0.4]] }, { mean_error_px: 0 }])
-    assert.throws(() => exportTo(next, run, { ...measured, ...invalid }), /Inconsistent|measured centers/)
-  for (const [size, rate, frames] of [['64x48', 30, 124], ['64x48', 24, 123], ['80x48', 24, 124]]) {
-    const file = join(root, `${size}-${rate}.mp4`)
+
+  // Require strict measurement binding (sha256, source_sha256, motion_frames).
+  const withoutSha = { ...measured }; delete withoutSha.sha256
+  const withoutSourceSha = { ...measured }; delete withoutSourceSha.source_sha256
+  const withoutMotionFrames = { ...measured }; delete withoutMotionFrames.motion_frames
+  for (const invalid of [
+    withoutSha,
+    withoutSourceSha,
+    withoutMotionFrames,
+    { ...measured, sha256: run.source_sha256 },
+    { ...measured, source_sha256: run.sha256 },
+    { ...measured, motion_frames: [60, 63] },
+    { ...measured, fps: 30 },
+    { ...measured, frames: 123 },
+    { ...measured, observed: [] },
+    { ...measured, observed: [[0.2, 0.3], [0.1, 2], [0.1, 0.4]] },
+    { ...measured, mean_error_px: 0 },
+  ]) {
+    assert.throws(() => exportTo(next, run, invalid), /Inconsistent|measured centers/)
+  }
+
+  for (const [size, rate, frames] of [['64x48', 30, 124], ['64x48', 24, 123], ['80x48', 24, 124], ['64x48', 24, 192]]) {
+    const file = join(root, `${size}-${rate}-${frames}.mp4`)
     clip(file, 'black', 'white', size, rate, frames)
-    assert.throws(() => exportTo(next, { ...run, source_sha256: hash(file) }, measured, file), /124 square|dimensions/)
+    const fileSha = hash(file)
+    assert.throws(
+      () => exportTo(next, { ...run, source_sha256: fileSha }, { ...measured, source_sha256: fileSha }, file),
+      /valid H3|dimensions|frame count/,
+    )
   }
   assert.equal(existsSync(next), false)
 
@@ -119,6 +163,58 @@ function muxAudio(video, out, { freq, rate, duration = 124 / 24, codec = 'aac', 
     ...map, '-c:v', 'copy', '-c:a', codec, out])
 }
 
+test('motion review supports variable H3 durations (192 and 243 frames) with synchronized audio', t => {
+  const root = mkdtempSync(join(tmpdir(), 'LSP 变长复核 '))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  for (const count of [192, 243]) {
+    const src = join(root, `source-${count}.mp4`)
+    const resSilent = join(root, `result-silent-${count}.mp4`)
+    const resAudio = join(root, `result-${count}.mp4`)
+    clip(src, 'red', 'lime', '64x48', 24, count)
+    clip(resSilent, 'blue', 'yellow', '64x48', 24, count)
+    muxAudio(resSilent, resAudio, { freq: 880, rate: 32000, duration: count / 24 + 0.5 })
+    const runDir = join(root, `run-${count}`)
+    const dest = join(root, `project-${count}`)
+    mkdirSync(runDir)
+    const video = join(runDir, 'video.mp4')
+    writeFileSync(video, readFileSync(resAudio))
+    const start = count - 10
+    const stop = count - 7
+    const motion = {
+      frames: [start, stop],
+      source: [[0, 0.4, 0.2], [0.5, 0.5, 0.3], [1, 0.6, 0.4]],
+      target: [[0, 0.3, 0.2], [0.5, 0.2, 0.4], [1, 0.1, 0.5]],
+    }
+    const sourceSha = hash(src)
+    const resultSha = hash(video)
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({
+      motion,
+      media: 'video.mp4',
+      fps: 24,
+      source_sha256: sourceSha,
+      sha256: resultSha,
+      request: { capability: { model: { frames: count }, program: { motion_frames: [start, stop] } } },
+    }))
+    writeFileSync(join(runDir, 'measurements.json'), JSON.stringify({
+      frames: count,
+      fps: 24,
+      sha256: resultSha,
+      source_sha256: sourceSha,
+      motion_frames: [start, stop],
+      observed: [[0.31, 0.21], [0.22, 0.42], [0.13, 0.54]],
+    }))
+    execFileSync(process.execPath, ['scripts/motion-review.mjs', src, runDir, dest], { stdio: 'pipe' })
+    const info = probeMedia(join(dest, 'pair.mp4'))
+    assert.equal(info.streams[0].nb_frames, String(count))
+    assert.equal(info.streams[1].codec_name, 'aac')
+    assert.ok(Math.abs(Number(info.format.duration) - count / 24) < 0.03)
+    const reviewJson = read(join(dest, 'lsp-review.json'))
+    assert.equal(reviewJson.frameCount, count)
+    assert.equal(reviewJson.fps, 24)
+    assert.deepEqual(reviewJson.frames, [start, stop])
+  }
+})
+
 test('motion review keeps a single primary soundtrack and rejects invalid audio tracks', t => {
   const root = mkdtempSync(join(tmpdir(), 'LSP 音频复核 '))
   t.after(() => rmSync(root, { recursive: true, force: true }))
@@ -139,7 +235,6 @@ test('motion review keeps a single primary soundtrack and rejects invalid audio 
     source: [[0, 0.4, 0.2], [0.5, 0.5, 0.3], [1, 0.6, 0.4]],
     target: [[0, 0.3, 0.2], [0.5, 0.2, 0.4], [1, 0.1, 0.5]],
   }
-  const measured = { frames: 124, fps: 24, observed: [[0.31, 0.21], [0.22, 0.42], [0.13, 0.54]] }
 
   function exportPair(name, src, res) {
     const runDir = join(root, 'run-' + name)
@@ -147,10 +242,19 @@ test('motion review keeps a single primary soundtrack and rejects invalid audio 
     mkdirSync(runDir)
     const video = join(runDir, 'video.mp4')
     writeFileSync(video, readFileSync(res))
+    const sourceSha = hash(src)
+    const resultSha = hash(video)
     writeFileSync(join(runDir, 'run.json'), JSON.stringify({
-      motion, media: 'video.mp4', fps: 24, source_sha256: hash(src), sha256: hash(video),
+      motion, media: 'video.mp4', fps: 24, source_sha256: sourceSha, sha256: resultSha,
     }))
-    writeFileSync(join(runDir, 'measurements.json'), JSON.stringify(measured))
+    writeFileSync(join(runDir, 'measurements.json'), JSON.stringify({
+      frames: 124,
+      fps: 24,
+      sha256: resultSha,
+      source_sha256: sourceSha,
+      motion_frames: motion.frames,
+      observed: [[0.31, 0.21], [0.22, 0.42], [0.13, 0.54]],
+    }))
     execFileSync(process.execPath, ['scripts/motion-review.mjs', src, runDir, dest], { stdio: 'pipe' })
     return { dest, pair: join(dest, 'pair.mp4'), html: readFileSync(join(dest, 'film.html'), 'utf8') }
   }

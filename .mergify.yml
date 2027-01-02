@@ -1,0 +1,31 @@
+merge_protections_settings:
+  auto_merge_conditions:
+    - label = ready-to-merge
+
+merge_protections:
+  - name: Require CI checks on code changes
+    description: OpenFilm unit, syntax, and ffmpeg media checks must pass before merging into main
+    if:
+      - base = main
+      - files ~= ^(apps|scripts|services|tests|plugins|package\.json|package-lock\.json|\.github/workflows)/
+    success_conditions:
+      - check-success = OpenFilm Unit & Media Tests
+
+  - name: Require clean PR state and security scan
+    description: PR must be non-draft, conflict-free, without change requests, and pass security scanning
+    if:
+      - base = main
+    success_conditions:
+      - -conflict
+      - -draft
+      - "#changes-requested-reviews-by = 0"
+      - check-success = GitGuardian Security Checks
+
+queue_rules:
+  - name: default
+    merge_method: squash
+    batch_size: 1
+    queue_conditions:
+      - base = main
+      - -draft
+      - -conflict

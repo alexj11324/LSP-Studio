@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createReadStream, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { extname, join, resolve } from 'node:path'
+import { audioCodec, comparisonOptions } from '../services/media/import.mjs'
 
 const fps = 24, count = 124
 const local = ['-protocol_whitelist', 'file', '-f', 'mov', '-enable_drefs', '0']
@@ -90,6 +91,7 @@ async function main(args) {
   const [width, height] = dimensions(source)
   assert.deepEqual(dimensions(result), [width, height], 'Mismatched video dimensions')
   const data = review(run, measured, width, height)
+  const options = comparisonOptions(await audioCodec(source), await audioCodec(result))
 
   // Exclusive creation also rejects an empty destination or a dangling symlink.
   mkdirSync(project, { mode: 0o700 })
@@ -97,8 +99,7 @@ async function main(args) {
   try {
     const pair = join(project, data.media)
     execFileSync('ffmpeg', ['-v', 'error', '-nostdin', '-xerror', '-n', ...local, '-i', source, ...local, '-i', result,
-      '-filter_complex', '[0:v:0][1:v:0]hstack=inputs=2:shortest=1', '-an', '-c:v', 'libx264', '-crf', '12',
-      '-preset', 'fast', '-g', '12', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', pair], { timeout: 120_000 })
+      ...options, pair], { timeout: 120_000 })
     assert.deepEqual(dimensions(pair), [2 * width, height])
     mkdirSync(join(project, '.openfilm'))
     writeFileSync(join(project, '.openfilm/settings.json'), JSON.stringify({
@@ -109,7 +110,7 @@ async function main(args) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=${2 * width}, height=${height}">
 <section id="comparison">
-  <video id="pair" title="原片与实测结果" src="pair.mp4" muted style="object-fit: contain"></video>
+  <video id="pair" title="原片与实测结果" src="pair.mp4" style="object-fit: contain"></video>
 </section>
 `, { flag: 'wx' })
   } catch (e) {

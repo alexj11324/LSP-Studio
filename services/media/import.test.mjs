@@ -41,12 +41,28 @@ test('local H3 pairs stay synchronized and publish only complete previews', asyn
   const audio = join(root, 'audio.mp4')
   execFileSync('ffmpeg', ['-v', 'error', '-i', source, '-f', 'lavfi', '-i', 'anullsrc',
     '-shortest', '-c:v', 'copy', '-c:a', 'aac', audio])
+  const scored = join(root, 'result with audio.mp4')
+  execFileSync('ffmpeg', ['-v', 'error', '-i', result, '-f', 'lavfi', '-i', 'sine=r=48000:d=1',
+    '-map', '1:a:0', '-map', '0:v:0', '-c:v', 'copy', '-c:a', 'aac', scored])
+  for (const [before, after, rate] of [[audio, result, '44100'], [audio, scored, '48000']]) {
+    const dir = join(root, 'preview ' + rate)
+    await importPair({source: before, result: after, directory: dir})
+    const file = join(dir, 'comparison.mp4')
+    const {streams} = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-of', 'json',
+      '-show_entries', 'stream=codec_type,sample_rate,nb_frames', file]))
+    assert.deepEqual(streams.map(s => s.codec_type), ['video', 'audio'])
+    assert.equal(streams[0].nb_frames, '124')
+    assert.equal(streams[1].sample_rate, rate)
+  }
+  const extra = join(root, 'extra track.mp4')
+  execFileSync('ffmpeg', ['-v', 'error', '-i', audio, '-map', '0', '-map', '0:a', '-c', 'copy', extra])
   const playlist = join(root, 'playlist.mp4')
   clip(short, 'white', 123)
   await writeFile(playlist, '#EXTM3U\n#EXTINF:1,\nbefore red.mp4\n')
   const next = join(root, 'new preview')
   const files = (await readdir(root)).sort()
-  for (const invalid of [short, audio, playlist, 'https://example.invalid/video.mp4']) {
+  await assert.rejects(importPair({source, result: extra, directory: next}), /音轨/)
+  for (const invalid of [short, playlist, 'https://example.invalid/video.mp4']) {
     await assert.rejects(importPair({source, result: invalid, directory: next}), /124 帧/)
   }
   await assert.rejects(importPair({source, result, directory: next, signal: AbortSignal.timeout(50)}),

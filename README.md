@@ -31,7 +31,7 @@ node scripts/motion-review.mjs source.mp4 runs/edited review-project
 
 The run folder must contain the SDK's `video.mp4` and `run.json`, plus a separate `measurements.json` from tracking the decoded result. Supply `fps` (24), `frames` (124) and `observed` (one normalized `[x, y]` center per frame in the motion window). Keep any available source and output checksums in the measurements. Independently inspect tracking quality before using the comparison.
 
-Open `review-project` in the desktop app. The left panel shows the original track in amber. The right panel shows the requested path in cyan. White rings mark the tracked positions in each video, so a miss remains visible. The two pictures share one playback clock. The project stores the paths in `lsp-review.json`, separately from the unmarked `pair.mp4`.
+Open `review-project` in the desktop app. The left panel shows the original track in amber. The right panel shows the requested path in cyan. White rings mark the tracked positions in each video, so a miss remains visible. The two pictures share one playback clock. Comparison projects play the result’s audio, falling back to the original track if the result has none. Each MP4 can contain one video track and at most one audio track. Use the OpenFilm player’s volume control to mute or unmute playback. The project stores the paths in `lsp-review.json`, separately from the unmarked `pair.mp4`.
 
 ### Build and verify
 

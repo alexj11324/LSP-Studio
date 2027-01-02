@@ -5,7 +5,7 @@ import {promisify} from 'node:util'
 
 const run = promisify(execFile)
 const path = ['/opt/homebrew/bin', '/usr/local/bin', process.env.PATH].filter(Boolean).join(':')
-const format = '请选择仅含视频的 MP4 文件，分辨率需为 1344×768，24 帧/秒，共 124 帧。'
+const format = '请选择含一条视频轨和至多一条音轨的 MP4 文件，分辨率需为 1344×768，24 帧/秒，共 124 帧。'
 // Force the local MOV/MP4 demuxer. Never follow external track references or playlists.
 const local = ['-protocol_whitelist', 'file', '-f', 'mov', '-enable_drefs', '0']
 
@@ -24,11 +24,24 @@ async function execute(tool, args, signal) {
   }
 }
 
-async function input(file, signal) {
+export async function audioCodec(file, signal) {
   if (!isAbsolute(file) || extname(file).toLowerCase() !== '.mp4' ||
       !(await stat(file).catch(() => null))?.isFile()) throw Error(format)
+  const {streams} = JSON.parse(await execute('ffprobe', [
+    ...local, '-show_entries', 'stream=codec_type,codec_name', '-of', 'json', file,
+  ], signal))
+  if (!Array.isArray(streams)) throw Error(format)
+  const video = streams.filter(s => s.codec_type === 'video')
+  const audio = streams.filter(s => s.codec_type === 'audio')
+  if (video.length !== 1 || audio.length > 1 || streams.length !== 1 + audio.length ||
+      audio.some(s => !s.codec_name)) throw Error('MP4 必须含一条视频轨，最多可带一条可识别的音轨。')
+  return audio[0]?.codec_name
+}
+
+async function input(file, signal) {
+  const audio = await audioCodec(file, signal)
   const {streams, packets} = JSON.parse(await execute('ffprobe', [
-    ...local, '-read_intervals', '%+#125', '-show_entries',
+    ...local, '-select_streams', 'v', '-read_intervals', '%+#125', '-show_entries',
     'stream=codec_type,width,height,nb_frames,avg_frame_rate:stream_side_data=rotation:packet=pts_time',
     '-of', 'json', file,
   ], signal))
@@ -39,7 +52,7 @@ async function input(file, signal) {
       video.height !== 768 || video.nb_frames !== '124' || video.avg_frame_rate !== '24/1' ||
       video.side_data_list?.some(data => data.rotation) || times?.length !== 124 ||
       !times.every((time, i) => Math.abs(time - i / 24) < 0.000001)) throw Error(format)
-  return [...local, '-i', file]
+  return {args: [...local, '-i', file], audio}
 }
 
 async function render(args, output, signal) {
@@ -48,14 +61,24 @@ async function render(args, output, signal) {
 }
 
 export async function makeStrip(inputFile, output, signal) {
-  await render([...await input(inputFile, signal), '-vf',
+  const {args} = await input(inputFile, signal)
+  await render([...args, '-map', '0:v:0', '-vf',
     'fps=4,scale=112:64:flags=lanczos,tile=20x1', '-frames:v', '1', '-q:v', '2'], output, signal)
 }
 
+export function comparisonOptions(before, after) {
+  // The result owns the soundtrack. Never mix in a second copy of the source.
+  const codec = after ?? before
+  return ['-filter_complex', '[0:v:0][1:v:0]hstack=inputs=2:shortest=1[pair]', '-map', '[pair]',
+    ...(codec ? ['-map', after ? '1:a:0' : '0:a:0', '-c:a', codec === 'aac' ? 'copy' : 'aac'] : []),
+    '-t', String(124 / 24), '-c:v', 'libx264', '-crf', '12',
+    '-preset', 'fast', '-g', '12', '-pix_fmt', 'yuv420p', '-movflags', '+faststart']
+}
+
 export async function makeComparison(source, result, output, signal) {
-  await render([...await input(source, signal), ...await input(result, signal),
-    '-filter_complex', 'hstack=inputs=2:shortest=1', '-an', '-c:v', 'libx264', '-crf', '12',
-    '-preset', 'fast', '-g', '12', '-pix_fmt', 'yuv420p', '-movflags', '+faststart'], output, signal)
+  const before = await input(source, signal)
+  const after = await input(result, signal)
+  await render([...before.args, ...after.args, ...comparisonOptions(before.audio, after.audio)], output, signal)
 }
 
 export async function importPair({source, result, directory, signal}) {

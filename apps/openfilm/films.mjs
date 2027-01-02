@@ -22,7 +22,7 @@ export async function seedFilms(libraryDir, resourcesDir) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=2688, height=768">
 <section id="comparison">
-  <video id="${id}" title="${title}" src="${file}" muted style="object-fit: contain"></video>
+  <video id="${id}" title="${title}" src="${file}" style="object-fit: contain"></video>
 </section>
 `,
       )

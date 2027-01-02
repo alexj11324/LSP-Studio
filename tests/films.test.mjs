@@ -24,7 +24,8 @@ test('sample films use one full comparison clip and preserve later project edits
     assert.deepEqual(settings.trackNames[0].clips, [id])
     assert.match(html, /width=2688, height=768/)
     assert.equal(html.match(/<video /g)?.length, 1)
-    assert.ok(html.includes(`src="${id}.mp4" muted`))
+    assert.ok(html.includes(`src="${id}.mp4"`))
+    assert.doesNotMatch(html, /\bmuted\b/)
     assert.equal(await readFile(join(dir, id + '.mp4'), 'utf8'), id)
   }
 

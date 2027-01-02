@@ -8,7 +8,9 @@ on:
       - '**/*.mdx'
       - '**/*.rst'
   push:
-    branches: [main]
+    branches:
+      - main
+      - mergify/merge-queue/**
     paths-ignore: *docs
 
 permissions:

@@ -10,5 +10,5 @@
     "allowJs": true,
     "noEmit": true
   },
-  "include": ["apps/studio/src"]
+  "include": ["apps/openfilm/*.ts", "apps/openfilm/*.tsx"]
 }

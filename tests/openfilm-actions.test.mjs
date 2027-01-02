@@ -55,8 +55,13 @@ test('native OpenFilm commands validate, save and undo LSP project inputs', { sk
   assert.equal(inspect('night-mail').source, 'lsp-inputs.json')
   const apply = patch => cli('lsp', 'apply', 'night-mail', '--patch', JSON.stringify(patch))
   assert.throws(() => apply({ path: [] }), { status: 1 })
-  assert.throws(() => apply({ resolution: '384x256' }), { status: 2 })
+  assert.equal(JSON.parse(apply({ resolution: '384x256' })).inputs.resolution, '384x256')
+  assert.equal(JSON.parse(apply({ resolution: '1344x768' })).inputs.resolution, '1344x768')
   assert.deepEqual(JSON.parse(await readFile(file)), original.inputs)
+  assert.throws(
+    () => cli('lsp', 'inspect', '--json', JSON.stringify({ example: 'harbor', patch: { resolution: '384x256' } })),
+    { status: 1 },
+  )
 
   // Start with a real existing file so undo restores text without using the system trash.
   const { keepTurn, undoTurn } = await import(join(app, 'studio/server/history-turns.mjs'))

@@ -11,19 +11,55 @@
       "actions": {
         "inspect": {
           "title": { "en": "Inspect LSP inputs", "zh-CN": "查看 LSP 参数" },
-          "description": "Inspect a project draft or the selected template without writing. Preview a 124-frame rebound using move-object only.",
+          "description": "Inspect a project draft or the selected template without writing. Supports native H3 clip lengths (17*n + 5 frames in 124..345 at 24 fps) and previewing move-object patches or rebounds.",
           "effects": "read",
           "args": ["example"],
           "input": {
             "type": "object",
             "properties": {
               "example": { "type": "string", "enum": ["harbor", "night-mail", "harbor-camera", "move-object"] },
+              "frames": { "type": "integer", "minimum": 124, "maximum": 345 },
               "patch": {
                 "type": "object",
                 "properties": {
+                  "prompt": { "type": "string" },
                   "resolution": { "type": "string", "enum": ["384x256", "1344x768"] },
                   "target_region": { "type": "array" },
-                  "path": { "type": "array" }
+                  "protect": { "type": "array" },
+                  "regions": { "type": "array" },
+                  "path": { "type": "array" },
+                  "framing": { "type": "string", "enum": ["strict", "clip"] },
+                  "goal": {
+                    "type": ["object", "null"],
+                    "properties": {
+                      "min_span_x": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+                      "min_span_y": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+                      "direction": { "type": ["string", "null"], "enum": ["left", "right", "up", "down", null] },
+                      "targets": {
+                        "type": "array",
+                        "maxItems": 345,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "xy": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+                            "tolerance_px": { "type": "number", "minimum": 0 },
+                            "frame": { "type": ["integer", "null"], "minimum": 0, "maximum": 344 },
+                            "seconds": { "type": ["number", "null"], "minimum": 0 }
+                          },
+                          "required": ["xy", "tolerance_px"],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "angles": { "type": "array", "items": { "type": "number" }, "maxItems": 345 },
+                  "scales": { "type": "array", "items": { "type": "number" }, "maxItems": 345 },
+                  "camera_offsets": {
+                    "type": "array",
+                    "maxItems": 345,
+                    "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }
+                  }
                 },
                 "additionalProperties": false
               },
@@ -32,7 +68,7 @@
                 "properties": {
                   "start": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
                   "contact": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
-                  "contact_frame": { "type": "integer", "minimum": 1, "maximum": 122 },
+                  "contact_frame": { "type": "integer", "minimum": 1, "maximum": 343 },
                   "gravity": { "type": "number", "minimum": 0 },
                   "normal": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
                   "restitution": { "type": "number", "minimum": 0, "maximum": 1 },
@@ -49,19 +85,20 @@
         },
         "apply": {
           "title": { "en": "Save validated LSP inputs", "zh-CN": "校验并保存 LSP 参数" },
-          "description": "Save the chosen template or update the existing draft using a shallow patch. Replace changed arrays in full. Every move-object edit requires patch.target_region and either patch.path or a 124-frame rebound at 24 fps. No rendering.",
+          "description": "Save the chosen template or update the existing draft using a shallow patch. Replace changed arrays in full. Supports native H3 clip lengths (17*n + 5 frames in 124..345 at 24 fps). Every move-object edit requires patch.target_region and either patch.path or rebound. No rendering.",
           "effects": "write",
           "args": ["example"],
           "input": {
             "type": "object",
             "properties": {
               "example": { "type": "string", "enum": ["harbor", "night-mail", "harbor-camera", "move-object"] },
+              "frames": { "type": "integer", "minimum": 124, "maximum": 345 },
               "rebound": {
                 "type": "object",
                 "properties": {
                   "start": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
                   "contact": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
-                  "contact_frame": { "type": "integer", "minimum": 1, "maximum": 122 },
+                  "contact_frame": { "type": "integer", "minimum": 1, "maximum": 343 },
                   "gravity": { "type": "number", "minimum": 0 },
                   "normal": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
                   "restitution": { "type": "number", "minimum": 0, "maximum": 1 },
@@ -78,7 +115,39 @@
                   "target_region": { "type": "array" },
                   "protect": { "type": "array" },
                   "regions": { "type": "array" },
-                  "path": { "type": "array" }
+                  "path": { "type": "array" },
+                  "framing": { "type": "string", "enum": ["strict", "clip"] },
+                  "goal": {
+                    "type": ["object", "null"],
+                    "properties": {
+                      "min_span_x": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+                      "min_span_y": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+                      "direction": { "type": ["string", "null"], "enum": ["left", "right", "up", "down", null] },
+                      "targets": {
+                        "type": "array",
+                        "maxItems": 345,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "xy": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+                            "tolerance_px": { "type": "number", "minimum": 0 },
+                            "frame": { "type": ["integer", "null"], "minimum": 0, "maximum": 344 },
+                            "seconds": { "type": ["number", "null"], "minimum": 0 }
+                          },
+                          "required": ["xy", "tolerance_px"],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "angles": { "type": "array", "items": { "type": "number" }, "maxItems": 345 },
+                  "scales": { "type": "array", "items": { "type": "number" }, "maxItems": 345 },
+                  "camera_offsets": {
+                    "type": "array",
+                    "maxItems": 345,
+                    "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }
+                  }
                 },
                 "additionalProperties": false
               }
